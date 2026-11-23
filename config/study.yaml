@@ -1,0 +1,102 @@
+# HydroSnow AI — Study Configuration
+# Independent student prototype inspired by HydroRS themes.
+# No ISRO involvement or endorsement.
+
+project:
+  name: "HydroSnow AI"
+  version: "0.1.0"
+  description: "Satellite snow-cover mapping from Sentinel-2 L2A"
+  author: "Student Researcher"
+
+# Candidate AOIs in Himachal Pradesh / Uttarakhand
+# Coordinates are [lon, lat] in EPSG:4326
+aois:
+  upper_beas:
+    name: "Upper Beas Basin"
+    state: "Himachal Pradesh"
+    bbox: [77.0, 32.1, 77.6, 32.6]      # ~60x55 km ≈ 500 km²
+    description: "Beas River upstream of Manali, includes Rohtang area"
+
+  chandra_bhaga:
+    name: "Chandra-Bhaga / Lahaul"
+    state: "Himachal Pradesh"
+    bbox: [76.8, 32.4, 77.4, 32.9]      # ~60x55 km ≈ 500 km²
+    description: "Lahaul-Spiti district, high-altitude glacierized valley"
+
+  spiti:
+    name: "Spiti Valley"
+    state: "Himachal Pradesh"
+    bbox: [77.6, 32.0, 78.2, 32.5]      # ~60x55 km ≈ 500 km²
+    description: "Cold desert, high-altitude rain shadow"
+
+  bhagirathi:
+    name: "Bhagirathi Basin"
+    state: "Uttarakhand"
+    bbox: [78.6, 30.7, 79.2, 31.2]      # ~60x55 km ≈ 500 km²
+    description: "Upper Ganga/Bhagirathi near Gangotri"
+
+# STAC search parameters
+stac:
+  primary_url: "https://earth-search.aws.element84.com/v1"
+  fallback_url: "https://planetarycomputer.microsoft.com/api/stac/v1"
+  collection: null       # Discovered at runtime
+  max_cloud_cover: 30    # Initial filter, then AOI-level refinement
+  date_range_start: "2023-10-01"
+  date_range_end: "2024-04-30"  # One snow season
+
+# Scene selection
+scene_selection:
+  max_aoi_cloud_fraction: 0.15
+  min_dates_same_tile: 2
+  prefer_same_orbit: true
+
+# Processing
+processing:
+  target_resolution_m: 20
+  crs_prefix: "EPSG:326"       # UTM zone appended at runtime
+
+# NDSI baseline
+ndsi:
+  threshold: 0.4
+  nir_min: 0.11
+  green_min: 0.10
+  sensitivity_range: [0.20, 0.60]
+  sensitivity_step: 0.05
+
+# SCL mask classes
+scl_mask:
+  strict_invalid: [0, 1, 3, 8, 9, 10]
+  flagged: [2, 7]
+  snow_aware_ndsi_threshold: 0.4
+  snow_aware_swir_max: 0.18
+
+# Labels / annotation
+labels:
+  block_size_m: 4000
+  buffer_px: 1
+  min_train_snow: 25
+  min_train_nonsnow: 25
+  min_test_snow: 15
+  min_test_nonsnow: 15
+  classes: ["snow", "bare", "veg", "water", "shadow"]
+
+# Random Forest
+random_forest:
+  n_estimators: 200
+  max_depth: null
+  class_weight: "balanced_subsample"
+  random_state: 42
+  cv_folds: 5
+  features_full: ["B02", "B03", "B04", "B08", "B11", "B12", "NDSI", "NDVI"]
+  features_ablation: ["B02", "B03", "B04", "B08", "B11", "B12"]
+
+# Elevation analysis
+elevation:
+  band_width_m: 500
+  dem_collection: null   # Discovered at runtime
+
+# Bootstrap
+bootstrap:
+  n_resamples: 1000
+  confidence_level: 0.95
+  random_state: 42
