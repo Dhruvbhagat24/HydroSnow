@@ -105,10 +105,10 @@
 | Check Item | Requirement | Verification Status | Evidence / Notes |
 |---|---|---|---|
 | **Evaluation Distinction** | Separate preliminary pseudo-label experiment from reference evaluation | **PASSED** | Preliminary experiment identified as algorithmic rule imitation; reference evaluation identified as primary ML result. |
-| **Statistically Defensible Claims** | Do NOT claim statistically significant RF superiority over NDSI | **PASSED** | Balanced accuracy: NDSI 0.998 [0.994, 1.000] vs RF 0.999 [0.996, 1.000]. Models differ by only 1 FP pixel across 1,443 test pixels. Overlapping 95% CIs reported. |
+| **Statistically Defensible Claims** | Provide no convincing evidence of RF superiority over NDSI | **PASSED** | Balanced accuracy: NDSI 0.998 [0.994, 1.000] vs RF 0.999 [0.996, 1.000]. Models differ by only 1 FP pixel across 1,443 test pixels. Overlapping 95% CIs reported; no convincing evidence of superiority claimed. |
 | **Threshold Tuning Reporting** | Report tuning degradation honestly | **PASSED** | Documented that tuning on validation blocks selected $\tau=0.25$, which tripled test false positives (from 3 to 9) without increasing recall. |
-| **Raw-Bands Ablation** | Test whether multi-spectral bands reconstruct decision boundaries | **PASSED** | Raw-bands RF achieved identical confusion matrix (TN=696, FP=2, FN=0, TP=745) to full model. |
-| **Cluster Bootstrap CIs** | Estimate metric uncertainty clustered by spatial block | **PASSED** | 1,000 cluster bootstrap resamples computed and reported for all metrics. |
+| **Raw-Bands Ablation** | Test whether multi-spectral bands reconstruct decision boundaries | **PASSED** | Raw-bands RF achieved identical confusion matrix (TN=696, FP=2, FN=0, TP=745) to full model, suggesting raw spectral features were sufficient for the selected samples. |
+| **Cluster Bootstrap CIs** | Estimate metric uncertainty clustered by spatial block with caution | **PASSED** | 1,000 cluster bootstrap resamples computed. Cautious interpretation explicitly documented: test pixels originate from only 5 spatial blocks; bootstrapping does not create additional geographical observations. |
 
 ---
 
@@ -116,6 +116,12 @@
 
 | Non-Defensible Term | Required Defensible Replacement | Status | Evidence / Notes |
 |---|---|---|---|
+| "Three cloud-free scenes" | "Three low-cloud-cover scenes (<1.2% cloud cover)" | **COMPLIANT** | Reflects actual cloud percentages (0.05%, 0.02%, 1.19%). |
+| "Following winter storms" | "Between January and early March" | **COMPLIANT** | Restricts description to observational interval without unmeasured meteorological assertions. |
+| "Independent reference dataset" | "Manually interpreted reference dataset" | **COMPLIANT** | Accurately describes photointerpreted annotations from same satellite imagery. |
+| "Confirming no statistically significant superiority" | "Providing no convincing evidence of RF superiority" | **COMPLIANT** | Conservative, defensible scientific phrasing. |
+| "Open-access research pipeline" | "Reproducible research pipeline" | **COMPLIANT** | Accurate description of current code availability. |
+| "Proving raw bands reconstruct boundary" | "Suggesting raw spectral features were sufficient for selected samples" | **COMPLIANT** | Avoids over-claiming proof beyond the evaluated sample set. |
 | "Snowmelt volume ($m³$)" | "Observed snow-cover change ($km²$)" | **COMPLIANT** | Optical sensors cannot measure snow depth or SWE without density models. |
 | "Ground truth" | "Manually interpreted reference labels" | **COMPLIANT** | Acknowledges visual photointerpretation limitations (code filenames retained for backward compatibility). |
 | "Independent pixels" | "Spatially held-out test pixels" | **COMPLIANT** | Acknowledges spatial autocorrelation within contiguous polygons. |

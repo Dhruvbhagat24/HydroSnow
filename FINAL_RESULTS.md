@@ -9,7 +9,7 @@
 ---
 
 ## Publication-Standard Research Abstract (224 words)
-Accurate satellite-based monitoring of snow-covered area (SCA) and fractional snow-covered area (FSCA) in the Western Himalaya is essential for seasonal runoff forecasting and water resource management. However, steep topographic shadowing, cloud-snow discrimination, and sensor processing baseline changes create operational uncertainty. This study presents **HydroSnow AI**, an open-access research pipeline mapping snow cover at 20 m resolution from Sentinel-2 MSI Level-2A imagery across a 961.0 km² study area in the Upper Beas Basin (Himachal Pradesh, India). Leveraging Cloud-Optimized GeoTIFF streaming from Earth Search STAC on AWS, three cloud-free scenes (<1.2% cloud cover) spanning the 2023–2024 season (19 January, 09 March, and 19 March 2024) were processed under Sentinel-2 Processing Baseline 05.10 with verified additive reflectance offsets (-1000 DN) and co-registered to an exact 20 m UTM grid. Multi-date comparison over the 960.95 km² mutual valid footprint revealed that FSCA increased from 36.5% (350.9 km²) on 19 Jan to 79.6% (764.9 km²) on 09 Mar following winter storms, contracting to 73.8% (709.3 km²) on 19 Mar. An independent reference dataset of 108 hand-digitized polygons (54 snow, 54 non-snow) was evaluated across 1,443 spatially held-out test pixels across 5 blocks using 1,000 cluster bootstrap resamples. The fixed NDSI baseline (0.40) and Random Forest achieved comparable balanced accuracy (0.998 [0.994, 1.000] vs 0.999 [0.996, 1.000]), differing by only 1 false positive pixel with overlapping confidence intervals, confirming no statistically significant machine learning superiority.
+Accurate satellite-based monitoring of snow-covered area (SCA) and fractional snow-covered area (FSCA) in the Western Himalaya is essential for seasonal runoff forecasting and water resource management. However, steep topographic shadowing, cloud-snow discrimination, and sensor processing baseline changes create operational uncertainty. This study presents **HydroSnow AI**, a reproducible research pipeline mapping snow cover at 20 m resolution from Sentinel-2 MSI Level-2A imagery across a 961.0 km² study area in the Upper Beas Basin (Himachal Pradesh, India). Leveraging Cloud-Optimized GeoTIFF streaming from Earth Search STAC on AWS, three low-cloud-cover scenes (<1.2% cloud cover) spanning the 2023–2024 season (19 January, 09 March, and 19 March 2024) were processed under Sentinel-2 Processing Baseline 05.10 with verified additive reflectance offsets (-1000 DN) and co-registered to an exact 20 m UTM grid. Multi-date comparison over the 960.95 km² mutual valid footprint revealed that FSCA increased from 36.5% (350.9 km²) on 19 Jan to 79.6% (764.9 km²) on 09 Mar between January and early March, contracting to 73.8% (709.3 km²) on 19 Mar. A manually interpreted reference dataset of 108 hand-digitized polygons (54 snow, 54 non-snow) was evaluated across 1,443 spatially held-out test pixels across 5 blocks using 1,000 cluster bootstrap resamples. The fixed NDSI baseline (0.40) and Random Forest achieved comparable balanced accuracy (0.998 [0.994, 1.000] vs 0.999 [0.996, 1.000]), differing by only 1 false positive pixel with overlapping confidence intervals, providing no convincing evidence of RF superiority. Because evaluated test pixels were concentrated in 5 spatial blocks, cluster bootstrapping across these 5 clusters does not create additional independent geographical observations; confidence intervals should therefore be interpreted cautiously.
 
 ---
 
@@ -163,15 +163,15 @@ Evaluated on 1,443 test pixels across 5 held-out blocks with 1,000 cluster boots
 | **Recall Snow** | **1.000** | **1.000** | **1.000** | **1.000** |
 
 ### 9.1 Rigorous Scientific Findings
-1. **Comparable Performance (No Statistically Significant Difference)**:
+1. **Comparable Performance (No Convincing Evidence of RF Superiority)**:
    - Fixed NDSI (0.40) and Random Forest differ by only **1 false positive pixel** across 1,443 test pixels (FP=3 vs FP=2).
    - Both models achieve 100% test recall (FN=0).
    - 95% cluster bootstrap confidence intervals overlap completely ([0.994, 1.000] vs [0.996, 1.000]).
-   - Random Forest does not demonstrate statistically significant superiority over NDSI.
+   - The evaluation provides no convincing evidence of RF superiority over NDSI.
 2. **Threshold Tuning Degradation**:
    - Tuning NDSI on validation blocks selected $\tau = 0.25$, which tripled false positives from 3 to 9 on held-out test blocks without improving recall (already 1.000). Tuning on small validation samples risks over-relaxing the decision boundary.
 3. **Raw-Bands Ablation**:
-   - Training Random Forest solely on raw bands (B02-B12) without precalculated indices yielded performance identical to the full model (TN=696, FP=2, FN=0, TP=745), showing that multi-spectral trees construct effective decision boundaries directly.
+   - Training Random Forest solely on raw bands (B02-B12) without precalculated indices yielded performance identical to the full model (TN=696, FP=2, FN=0, TP=745), suggesting raw spectral features were sufficient for the selected samples to construct effective decision boundaries directly without requiring manual index engineering.
 4. **Permutation Feature Importance**:
    - NDVI: +0.00062 ± 0.00021
    - B02 (Blue): +0.00055 ± 0.00028
@@ -189,3 +189,4 @@ Evaluated on 1,443 test pixels across 5 held-out blocks with 1,000 cluster boots
 3. **Class Representation**: Test blocks contain alpine rock, scree, ridge crests, and snowfields, but lack open water or dense forest classes.
 4. **Training Imbalance**: 1,814 snow vs 323 non-snow pixels in the training partition.
 5. **No ISRO Endorsement**: Independent student research prototype.
+6. **Cautious Interpretation of Confidence Intervals**: Although 1,000 cluster bootstrap resamples were computed, only 5 of the 15 designated test blocks contained evaluated reference pixels (1,443 pixels across blocks 43, 52, 55, 62, 69). Bootstrapping 1,000 times resamples among these 5 spatial clusters and does not create additional independent geographical observations; confidence intervals should therefore be interpreted cautiously.

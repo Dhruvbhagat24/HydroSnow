@@ -45,7 +45,7 @@
   $$\text{IoU} = \frac{TP}{TP + FP + FN}$$
 - **F1 Score (Dice)**:
   $$\text{F1} = \frac{2 \cdot TP}{2 \cdot TP + FP + FN}$$
-- **Cluster Bootstrap**: Resample spatial blocks with replacement 1,000 times; compute metric on aggregated pixels of resampled blocks; 95% CI from 2.5th and 97.5th percentiles.
+- **Cluster Bootstrap**: Resample spatial blocks with replacement 1,000 times; compute metric on aggregated pixels of resampled blocks; 95% CI from 2.5th and 97.5th percentiles. *Caution*: Because evaluated test pixels originate from 5 spatial blocks, resampling among 5 clusters does not create additional independent geographical observations; CIs should therefore be interpreted cautiously.
 
 ---
 
@@ -145,13 +145,13 @@ Actual Snow             0          745
   - Balanced Accuracy: **0.994 [0.983, 1.000]** | Precision: **0.988** | Recall: **1.000** | F1: **0.994 [0.988, 1.000]** | IoU: **0.988 [0.975, 1.000]**
 
 ### D. Critical ML Takeaways
-1. **Comparable Performance (No Statistically Significant Superiority)**:
+1. **Comparable Performance (No Convincing Evidence of RF Superiority)**:
    - NDSI and RF differ by **only 1 false positive pixel** across 1,443 test pixels (FP=3 vs FP=2).
-   - 95% bootstrap confidence intervals overlap completely. RF does not have statistically significant superiority.
+   - 95% bootstrap confidence intervals overlap completely; the evaluation provides no convincing evidence of RF superiority over NDSI.
 2. **Threshold Tuning Degradation**:
    - Tuning on validation blocks selected $\tau = 0.25$, which tripled false positives from 3 to 9 without increasing recall (already 1.000).
 3. **Ablation Insight**:
-   - Raw bands alone match the full model, proving decision trees readily reconstruct non-linear spectral ratios directly from raw reflectances.
+   - Raw bands alone match the full model, suggesting raw spectral features were sufficient for the selected samples without manual index engineering.
 4. **Pseudo-Label vs Reference Distinction**:
    - Pseudo-label experiment showed permutation drop of 0.4991 to chance level (0.50), proving algorithmic rule imitation. Reference evaluation represents true empirical testing against human photointerpretation.
 
@@ -163,3 +163,4 @@ Actual Snow             0          745
 3. **Spatial autocorrelation**: Contiguous pixels within polygons inflate accuracy metrics (>0.99).
 4. **Class imbalance in training**: 1,814 snow vs 323 non-snow pixels in the training partition.
 5. **No hydrological discharge**: Maps surface reflectance area change ($km²$), not streamflow volume ($m³/s$).
+6. **Cautious interpretation of bootstrap CIs**: Evaluated test pixels originate from 5 spatial blocks; cluster bootstrapping 1,000 times resamples among 5 geographical clusters and does not create new independent geographical observations. CIs must be interpreted cautiously.

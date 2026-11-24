@@ -176,14 +176,16 @@ elif page == "Model Comparison & ML Rigor":
         st.markdown(
             """
             ### Key Scientific Findings:
-            1. **Comparable Performance (No Statistically Significant Difference)**:
+            1. **Comparable Performance (No Convincing Evidence of RF Superiority)**:
                - Fixed NDSI (0.40): Balanced Accuracy = **0.998** [95% CI: 0.994, 1.000], FP = 3, FN = 0.
                - RF Full (Bands+Indices): Balanced Accuracy = **0.999** [95% CI: 0.996, 1.000], FP = 2, FN = 0.
-               - Across 1,443 test pixels, the two models differ by only **1 false positive pixel**. Overlapping bootstrap CIs show no statistically significant superiority of Random Forest over NDSI.
+               - Across 1,443 test pixels, the two models differ by only **1 false positive pixel**. Overlapping bootstrap CIs provide no convincing evidence of RF superiority over NDSI.
             2. **Threshold Tuning Degradation**:
                - Tuning NDSI on validation blocks selected $\\tau = 0.25$, which increased test set false positives from 3 to 9 (Precision dropped from 0.996 to 0.988) without improving recall (already 1.000).
             3. **Raw Bands Ablation**:
-               - Random Forest trained solely on raw bands (B02-B12) without pre-calculated indices achieved identical performance (FP = 2, FN = 0), demonstrating that multi-spectral decision trees readily reconstruct spectral boundaries directly.
+               - Random Forest trained solely on raw bands (B02-B12) without pre-calculated indices achieved identical performance (FP = 2, FN = 0), suggesting raw spectral features were sufficient for the selected samples without manual index engineering.
+            4. **Cautious Interpretation of Bootstrap CIs**:
+               - Because evaluated test pixels originate from only 5 spatial blocks, cluster bootstrapping across these 5 clusters does not create additional independent geographical observations; confidence intervals should therefore be interpreted cautiously.
             """
         )
 
@@ -219,6 +221,7 @@ elif page == "Model Comparison & ML Rigor":
             - **Reference Sample Size**: 108 polygons (4,392 total pixels across 13 blocks). Test partition (5 blocks, 1,443 pixels) lacks open water bodies and dense forest classes.
             - **Spatial Autocorrelation**: Contiguous polygon pixels exhibit spatial autocorrelation, contributing to high metric values (>0.99).
             - **Class Imbalance in Training**: Training partition contains 1,814 snow pixels vs 323 non-snow pixels (~5.6:1 ratio).
+            - **Cautious Interpretation of Bootstrap CIs**: Evaluated test pixels originate from 5 spatial blocks; cluster bootstrapping 1,000 times resamples among 5 geographical clusters and does not create new geographical observations. CIs must be interpreted cautiously.
             - **Geographic Scope**: Validated specifically for the Upper Beas Basin during winter/spring 2024.
             """
         )
