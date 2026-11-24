@@ -419,3 +419,32 @@ class TestLabels:
         # Because test nonsnow is 0 < min_test_nonsnow (1), exploratory should be True
         assert res["exploratory"] is True
 
+    def test_empty_labels_polygon_schema(self, tmp_path):
+        """Test that export_for_annotation creates labels.gpkg with explicit Polygon geometry type."""
+        import geopandas as gpd
+        import pyogrio
+        from rasterio.transform import from_bounds
+        from shapely.geometry import box
+        from labels.helper_export import export_for_annotation
+
+        h, w = 10, 10
+        bands = {b: np.ones((h, w), dtype=np.float32) * 0.2 for b in ["B02", "B03", "B04", "B08", "B11", "B12"]}
+        transform = from_bounds(0, 0, 200, 200, w, h)
+        crs = "EPSG:32643"
+        blocks = gpd.GeoDataFrame({
+            "block_id": [0],
+            "split": ["train"],
+            "geometry": [box(0, 0, 200, 200)],
+        }, crs=crs)
+
+        out = export_for_annotation(bands, transform, crs, blocks, tmp_path)
+        labels_p = out["labels"]
+        assert labels_p.exists()
+
+        info = pyogrio.read_info(labels_p)
+        assert info["geometry_type"] == "Polygon"
+        assert str(info["crs"]) == "EPSG:32643"
+        assert list(info["fields"]) == ["class", "notes"]
+        assert info["features"] == 0
+
+

@@ -30,7 +30,7 @@
 ## 2. Test Suite Status (`tests/test_core.py`)
 
 - **Execution Command**: `.venv\Scripts\python.exe -m pytest tests/test_core.py -v`
-- **Result**: `33 passed in ~2s` (100% pass rate)
+- **Result**: `34 passed in ~3s` (100% pass rate)
 - **Coverage**:
   - NDSI correctness on known values (snow: 0.88, bare: 0.0, veg: negative)
   - Zero-denominator and NaN propagation handling
@@ -43,6 +43,7 @@
   - Temporal change classification sum constraint (equals common footprint count)
   - Hand-computed confusion matrix verification against scikit-learn metrics
   - Hand-annotated label validation and 'uncertain' class exclusion from scoring
+  - Explicit Polygon geometry schema verification for annotation layers
 
 ---
 

@@ -88,19 +88,29 @@ def export_for_annotation(
     blocks_gdf.to_file(blocks_path, driver="GPKG")
     outputs["blocks"] = blocks_path
 
-    # 4. Empty labels GeoPackage
+    # 4. Empty labels GeoPackage with explicit Polygon geometry type
+    import os
     import pandas as pd
+    import pyogrio
     labels_path = out_dir / "labels.gpkg"
+    if labels_path.exists():
+        os.remove(labels_path)
     empty_labels = gpd.GeoDataFrame(
         {
             "class": pd.Series(dtype="str"),
             "notes": pd.Series(dtype="str"),
-            "geometry": gpd.GeoSeries(dtype="geometry"),
+            "geometry": gpd.GeoSeries([], dtype="geometry"),
         },
         geometry="geometry",
         crs=crs,
     )
-    empty_labels.to_file(labels_path, driver="GPKG")
+    pyogrio.write_dataframe(
+        empty_labels,
+        labels_path,
+        driver="GPKG",
+        layer="labels",
+        geometry_type="Polygon",
+    )
     outputs["labels"] = labels_path
 
     # 5. Print QGIS instructions
