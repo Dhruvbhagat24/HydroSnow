@@ -4,7 +4,7 @@ from __future__ import annotations
 import geopandas as gpd
 
 
-VALID_CLASSES = {"snow", "bare", "veg", "water", "shadow"}
+VALID_CLASSES = {"snow", "bare", "veg", "water", "shadow", "uncertain"}
 
 
 def validate_labels(
@@ -56,15 +56,24 @@ def validate_labels(
     # Spatial join to assign blocks
     labels_with_blocks = gpd.sjoin(labels, blocks[["block_id", "split", "geometry"]])
 
-    # Count per split and class
+    # Count uncertain polygons across the entire dataset (excluded from scoring)
+    uncertain_total = int((labels["class"] == "uncertain").sum())
+    result["excluded_uncertain_count"] = uncertain_total
+
+    # Count per split and class (excluding 'uncertain' from both snow and non-snow pools)
     for split in ["train", "val", "test"]:
         split_labels = labels_with_blocks[labels_with_blocks["split"] == split]
         snow_count = (split_labels["class"] == "snow").sum()
-        nonsnow_count = (split_labels["class"] != "snow").sum()
+        nonsnow_count = (
+            (split_labels["class"] != "snow") & (split_labels["class"] != "uncertain")
+        ).sum()
+        uncertain_split = (split_labels["class"] == "uncertain").sum()
         result["counts"][split] = {
             "snow": int(snow_count),
             "nonsnow": int(nonsnow_count),
-            "total": int(len(split_labels)),
+            "uncertain": int(uncertain_split),
+            "total_scored": int(snow_count + nonsnow_count),
+            "total_raw": int(len(split_labels)),
         }
 
     # Check minimums

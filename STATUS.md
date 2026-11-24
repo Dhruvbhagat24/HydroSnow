@@ -30,7 +30,7 @@
 ## 2. Test Suite Status (`tests/test_core.py`)
 
 - **Execution Command**: `.venv\Scripts\python.exe -m pytest tests/test_core.py -v`
-- **Result**: `32 passed in 1.85s` (100% pass rate)
+- **Result**: `33 passed in ~2s` (100% pass rate)
 - **Coverage**:
   - NDSI correctness on known values (snow: 0.88, bare: 0.0, veg: negative)
   - Zero-denominator and NaN propagation handling
@@ -42,6 +42,7 @@
   - Spatial block train/test leakage assertion (zero block or pixel overlap)
   - Temporal change classification sum constraint (equals common footprint count)
   - Hand-computed confusion matrix verification against scikit-learn metrics
+  - Hand-annotated label validation and 'uncertain' class exclusion from scoring
 
 ---
 
@@ -54,16 +55,21 @@
 | **2024-03-09** | `S2B_T43SFR_20240309T053132_L2A` | 0.02% | 79.4% | 79.6% | 764.9 km² |
 | **2024-03-19** | `S2B_T43SFR_20240319T053111_L2A` | 1.19% | 73.8% | 73.8% | 709.3 km² |
 
-### B. Observed Snow-Cover Change (over Common Footprint: 961.0 km² / 2,402,381 pixels)
-- **Period 1 (2024-01-19 to 2024-03-09, Post-storm accumulation)**:
+### B. Observed Snow-Cover Change & Shadow Test
+- **Period 1 (2024-01-19 to 2024-03-09, Post-storm accumulation; 2-Date Common Footprint: 984.8 km² / 2,462,116 pixels)**:
   - Snow gain: 429.0 km² (43.6%)
   - Persistent snow: 353.0 km² (35.8%)
-  - Persistent snow-free: 202.8 km² (20.6%)
+  - Persistent snow-free: 202.8 km² (20.6%) [Terrain: 86.3 km² at 2500–3500m, 67.7 km² at 3500–5000m; exposure mechanisms unasserted]
   - Snow loss: 0.1 km² (0.0%)
-- **Period 2 (2024-03-09 to 2024-03-19, Early spring transition)**:
+- **Shadow-Free Footprint Test (19 Jan vs 09 Mar on mutual SCL != 2: 709.6 km² / 1,774,056 pixels)**:
+  - Jan 19 FSCA: 33.67% (238.9 km²) [Shadowed pixels Jan FSCA: 41.5%] | Mar 09 FSCA: 80.23% (569.4 km²)
+  - Snow gain: 330.4 km² (46.56% of shadow-free terrain vs 43.56% full footprint)
+  - Persistent snow: 238.9 km² (33.67%) | Persistent free: 140.2 km² (19.76%) | Observed snow loss: 0.03 km² (<0.01%)
+  - *Finding: Robustness check confirms observed snow-cover increase is not explained by SCL-flagged shadow.*
+- **Period 2 (2024-03-09 to 2024-03-19, Early spring transition; 3-Date Common Footprint: 960.95 km² / 2,402,381 pixels; strict SCL mask)**:
   - Persistent snow: 708.1 km² (73.7%)
   - Persistent snow-free: 194.8 km² (20.3%)
-  - Snow loss: 56.8 km² (5.9%)
+  - Observed snow-cover decrease: 56.8 km² (5.9%) [Relative loss: 71.5% below 2000m*, 57.1% at 2000–2500m*, 21.1% at 2500–3000m, <2% above 5000m (*small initial snowpack)]
   - Snow gain: 1.3 km² (0.1%)
 
 ### C. Elevation-Band Snow Distribution (500 m Bands, Copernicus DEM GLO-30)
@@ -88,4 +94,4 @@
 | **RF full features** | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | EXPLORATORY (Imitation) |
 | **RF ablation (raw)** | 1.000 [0.999, 1.000] | 1.000 [0.999, 1.000] | 1.000 [0.999, 1.000] | EXPLORATORY (Imitation) |
 
-*Notice: RF permutation importance demonstrates that NDSI contributes >99% of model accuracy on pseudo-labels, verifying that machine learning models trained on heuristic labels merely mimic the rule rather than discovering independent spectral truth.*
+*Notice: RF permutation importance demonstrates that shuffling NDSI causes a drop of 0.4991 in balanced accuracy (reducing performance to chance level 0.50). Furthermore, raw-bands-only ablation without NDSI/NDVI also scored 1.000, confirming that Random Forest algebraically reconstructs the ratio rule (B03, B08, B11) of the pseudo-labels rather than discovering independent spectral truth.*

@@ -135,28 +135,46 @@ def main():
             split_map[np.ix_(r_idx, c_idx)] = row["split"]
 
     # 5. Extract pixel dataset
-    # We sample up to 2000 pixels per block to keep balanced training/testing
+    # We sample up to 2000-6000 pixels per split to keep balanced training/testing
     rng = np.random.RandomState(42)
 
-    # Pseudo-labels (NDSI-derived)
     from indices.spectral import ndsi, ndvi
     ndsi_arr = ndsi(aligned["B03"], aligned["B11"])
     ndvi_arr = ndvi(aligned["B08"], aligned["B04"])
 
-    # High-confidence pseudo-labels:
-    # Snow: NDSI > 0.45, NIR > 0.15, Green > 0.15, SWIR < 0.15
-    # Non-snow: NDSI < 0.20, Green < 0.30
-    snow_pseudo = vm & (ndsi_arr > 0.45) & (aligned["B08"] > 0.15) & (aligned["B03"] > 0.15) & (aligned["B11"] < 0.15)
-    nonsnow_pseudo = vm & (ndsi_arr < 0.20) & ~np.isnan(ndsi_arr)
+    labels_gdf = gpd.read_file(labels_path) if labels_path.exists() else None
+    has_labels = (
+        labels_gdf is not None
+        and len(labels_gdf) > 0
+        and (labels_gdf["class"] != "uncertain").sum() > 0
+    )
 
-    pseudo_label = np.full((h, w), 255, dtype=np.uint8)
-    pseudo_label[nonsnow_pseudo] = 0
-    pseudo_label[snow_pseudo] = 1
+    if has_labels and not is_exploratory:
+        from rasterio.features import rasterize
+        scored = labels_gdf[labels_gdf["class"] != "uncertain"]
+        shapes = [(geom, 1 if row["class"] == "snow" else 0) for _, row in scored.iterrows()]
+        target_label = rasterize(shapes, out_shape=(h, w), transform=ref_transform, fill=255, dtype=np.uint8)
+        label_mode = "GROUND_TRUTH"
+        rf_suffix = " [Ground Truth]"
+        print(f"\nIngested {len(scored)} hand-annotated polygons (excluding {val_res.get('excluded_uncertain_count', 0)} 'uncertain').")
+    else:
+        # High-confidence pseudo-labels:
+        # Snow: NDSI > 0.45, NIR > 0.15, Green > 0.15, SWIR < 0.15
+        # Non-snow: NDSI < 0.20, Green < 0.30
+        snow_pseudo = vm & (ndsi_arr > 0.45) & (aligned["B08"] > 0.15) & (aligned["B03"] > 0.15) & (aligned["B11"] < 0.15)
+        nonsnow_pseudo = vm & (ndsi_arr < 0.20) & ~np.isnan(ndsi_arr)
+        target_label = np.full((h, w), 255, dtype=np.uint8)
+        target_label[nonsnow_pseudo] = 0
+        target_label[snow_pseudo] = 1
+        label_mode = "EXPLORATORY"
+        rf_suffix = " [EXPLORATORY]"
+        if val_res.get("excluded_uncertain_count", 0) > 0:
+            print(f"NOTE: {val_res.get('excluded_uncertain_count', 0)} 'uncertain' polygons excluded from scoring.")
 
     # Train, Val, Test split pixel extraction
-    train_mask = (split_map == "train") & (pseudo_label != 255) & vm
-    val_mask = (split_map == "val") & (pseudo_label != 255) & vm
-    test_mask = (split_map == "test") & (pseudo_label != 255) & vm
+    train_mask = (split_map == "train") & (target_label != 255) & vm
+    val_mask = (split_map == "val") & (target_label != 255) & vm
+    test_mask = (split_map == "test") & (target_label != 255) & vm
 
     train_blocks = set(blocks_gdf[blocks_gdf["split"] == "train"]["block_id"])
     val_blocks = set(blocks_gdf[blocks_gdf["split"] == "val"]["block_id"])
@@ -164,12 +182,12 @@ def main():
 
     # Sample balanced pixels per split (subsample for fast rigorous training)
     def sample_split(mask, max_per_class=5000):
-        pos = np.where(mask & (pseudo_label == 1))
-        neg = np.where(mask & (pseudo_label == 0))
+        pos = np.where(mask & (target_label == 1))
+        neg = np.where(mask & (target_label == 0))
         n_pos = min(len(pos[0]), max_per_class)
         n_neg = min(len(neg[0]), max_per_class)
-        idx_pos = rng.choice(len(pos[0]), size=n_pos, replace=False) if len(pos[0]) > 0 else np.array([])
-        idx_neg = rng.choice(len(neg[0]), size=n_neg, replace=False) if len(neg[0]) > 0 else np.array([])
+        idx_pos = rng.choice(len(pos[0]), size=n_pos, replace=False) if len(pos[0]) > 0 else np.array([], dtype=int)
+        idx_neg = rng.choice(len(neg[0]), size=n_neg, replace=False) if len(neg[0]) > 0 else np.array([], dtype=int)
         r = np.concatenate([pos[0][idx_pos], neg[0][idx_neg]])
         c = np.concatenate([pos[1][idx_pos], neg[1][idx_neg]])
         return r.astype(int), c.astype(int)
@@ -204,7 +222,7 @@ def main():
 
     def get_X_y_groups(r, c, fnames):
         X = np.column_stack([feature_dict[fn][r, c] for fn in fnames])
-        y = pseudo_label[r, c]
+        y = target_label[r, c]
         groups = block_map[r, c]
         return X, y, groups
 
@@ -250,8 +268,8 @@ def main():
     methods = {
         "NDSI fixed (0.40)": pred_m1,
         f"NDSI tuned ({best_thr:.2f})": pred_m2,
-        "RF full (bands+indices) [EXPLORATORY]": pred_m3,
-        "RF ablation (bands only) [EXPLORATORY]": pred_m4,
+        f"RF full (bands+indices){rf_suffix}": pred_m3,
+        f"RF ablation (bands only){rf_suffix}": pred_m4,
     }
 
     results = {}
@@ -276,8 +294,9 @@ def main():
     comp_df = pd.DataFrame(table_rows)
     print("\n--- Model Comparison Table (Test Set) ---")
     print(comp_df[["method", "balanced_accuracy", "f1_snow", "iou_snow"]].to_string(index=False))
-    save_csv(comp_df, tbl_dir / "comparison_metrics.csv")
-    save_json(results, tbl_dir / "comparison_results.json")
+    out_suffix = "_ground_truth" if label_mode == "GROUND_TRUTH" else ""
+    save_csv(comp_df, tbl_dir / f"comparison_metrics{out_suffix}.csv")
+    save_json(results, tbl_dir / f"comparison_results{out_suffix}.json")
 
     # 12. Confusion matrices figure
     fig, axes = plt.subplots(2, 2, figsize=(10, 8))
@@ -296,9 +315,9 @@ def main():
             for j in range(2):
                 axes[idx].text(j, i, f"{cm[i, j]:,}", ha="center", va="center",
                                color="white" if cm[i, j] > cm.max() / 2 else "black")
-    plt.suptitle("Confusion Matrices on Test Blocks [EXPLORATORY]", fontsize=14, y=1.02)
+    plt.suptitle(f"Confusion Matrices on Test Blocks [{label_mode}]", fontsize=14, y=1.02)
     plt.tight_layout()
-    fig.savefig(fig_dir / "confusion_matrices.png", dpi=150, bbox_inches="tight")
+    fig.savefig(fig_dir / f"confusion_matrices{out_suffix}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
     # 13. Permutation feature importance
@@ -309,14 +328,14 @@ def main():
         "importance_mean": perm.importances_mean,
         "importance_std": perm.importances_std,
     }).sort_values("importance_mean", ascending=False)
-    save_csv(perm_df, tbl_dir / "feature_importance.csv")
+    save_csv(perm_df, tbl_dir / f"feature_importance{out_suffix}.csv")
 
     fig, ax = plt.subplots(figsize=(8, 5))
     ax.barh(perm_df["feature"][::-1], perm_df["importance_mean"][::-1], xerr=perm_df["importance_std"][::-1], color="teal", alpha=0.8)
     ax.set_xlabel("Permutation Importance (mean drop in accuracy)")
-    ax.set_title("Random Forest Feature Importance [EXPLORATORY]")
+    ax.set_title(f"Random Forest Feature Importance [{label_mode}]")
     plt.tight_layout()
-    fig.savefig(fig_dir / "feature_importance.png", dpi=150, bbox_inches="tight")
+    fig.savefig(fig_dir / f"feature_importance{out_suffix}.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
 
     # 14. Error Stratification by Elevation, NDSI range, and SCL
@@ -340,8 +359,8 @@ def main():
     elev_err = strat_df.groupby("elev_bin", observed=False)[["err_rf", "err_ndsi"]].mean().reset_index()
     ndsi_err = strat_df.groupby("ndsi_bin", observed=False)[["err_rf", "err_ndsi"]].mean().reset_index()
 
-    save_csv(elev_err, tbl_dir / "error_by_elevation.csv")
-    save_csv(ndsi_err, tbl_dir / "error_by_ndsi.csv")
+    save_csv(elev_err, tbl_dir / f"error_by_elevation{out_suffix}.csv")
+    save_csv(ndsi_err, tbl_dir / f"error_by_ndsi{out_suffix}.csv")
 
     # 15. Spatial RF Snow Map Generation
     print("Generating full spatial RF prediction map...")
@@ -353,15 +372,15 @@ def main():
         rf_spatial_map.astype(np.float32),
         ref_transform,
         ref_crs,
-        rast_dir / "rf_snow_map_2024-01-19.tif",
+        rast_dir / f"rf_snow_map{out_suffix}_2024-01-19.tif",
         nodata=255,
     )
 
     from viz.maps import plot_snow_map
     plot_snow_map(
         rf_spatial_map,
-        title="Random Forest Snow Map [EXPLORATORY] — 2024-01-19",
-        out_path=fig_dir / "rf_snow_map_2024-01-19.png",
+        title=f"Random Forest Snow Map [{label_mode}] — 2024-01-19",
+        out_path=fig_dir / f"rf_snow_map{out_suffix}_2024-01-19.png",
     )
 
     print("\nPhase 6 Complete: All comparison metrics, rasters, and figures generated!")

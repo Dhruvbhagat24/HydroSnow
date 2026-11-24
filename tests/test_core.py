@@ -369,3 +369,53 @@ class TestNDSIClassify:
         valid = np.array([[True]])
         result = classify(ndsi_arr, nir, green, valid)
         assert result[0, 0] == 0
+
+
+# ======================================================================
+# Labels validation & uncertain class handling
+# ======================================================================
+
+class TestLabels:
+    """Label schema and validation tests."""
+
+    def test_uncertain_class_excluded_from_counts(self, tmp_path):
+        """Test that 'uncertain' polygons are excluded from snow and non-snow scoring."""
+        import geopandas as gpd
+        from shapely.geometry import box
+        from labels.io import validate_labels
+
+        # Synthetic blocks
+        blocks = gpd.GeoDataFrame({
+            "block_id": [0, 1],
+            "split": ["train", "test"],
+            "geometry": [box(0, 0, 10, 10), box(10, 0, 20, 10)],
+        }, crs="EPSG:32643")
+        blocks_file = tmp_path / "blocks.gpkg"
+        blocks.to_file(blocks_file, driver="GPKG")
+
+        # Synthetic labels with snow, bare, and uncertain
+        labels = gpd.GeoDataFrame({
+            "class": ["snow", "bare", "uncertain", "uncertain", "snow"],
+            "notes": ["", "", "shadowed ambiguity", "shadowed rock", ""],
+            "geometry": [
+                box(1, 1, 2, 2),    # train snow
+                box(2, 2, 3, 3),    # train bare
+                box(3, 3, 4, 4),    # train uncertain
+                box(11, 1, 12, 2),  # test uncertain
+                box(12, 2, 13, 3),  # test snow
+            ],
+        }, crs="EPSG:32643")
+        labels_file = tmp_path / "labels.gpkg"
+        labels.to_file(labels_file, driver="GPKG")
+
+        res = validate_labels(str(labels_file), str(blocks_file), min_train_snow=1, min_train_nonsnow=1, min_test_snow=1, min_test_nonsnow=1)
+        assert res["excluded_uncertain_count"] == 2
+        assert res["counts"]["train"]["snow"] == 1
+        assert res["counts"]["train"]["nonsnow"] == 1
+        assert res["counts"]["train"]["uncertain"] == 1
+        assert res["counts"]["test"]["snow"] == 1
+        assert res["counts"]["test"]["nonsnow"] == 0
+        assert res["counts"]["test"]["uncertain"] == 1
+        # Because test nonsnow is 0 < min_test_nonsnow (1), exploratory should be True
+        assert res["exploratory"] is True
+

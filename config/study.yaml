@@ -78,7 +78,7 @@ labels:
   min_train_nonsnow: 25
   min_test_snow: 15
   min_test_nonsnow: 15
-  classes: ["snow", "bare", "veg", "water", "shadow"]
+  classes: ["snow", "bare", "veg", "water", "shadow", "uncertain"]
 
 # Random Forest
 random_forest:

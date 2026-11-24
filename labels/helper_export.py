@@ -75,7 +75,7 @@ def export_for_annotation(
         dst.write(_normalise_for_display(bands["B02"]), 3)  # B
     outputs["true_colour"] = rgb_path
 
-    # 2. False-colour SWIR-NIR-Red (B12, B08, B04) — snow appears dark blue
+    # 2. False-colour SWIR-NIR-Red (B12, B08, B04) — snow appears bright cyan / turquoise
     fc_path = out_dir / "false_colour_swir_nir_red.tif"
     with rasterio.open(fc_path, "w", **profile) as dst:
         dst.write(_normalise_for_display(bands["B12"]), 1)  # R=SWIR
@@ -120,10 +120,18 @@ def export_for_annotation(
 3. Toggle Edit Mode on the 'labels' layer.
 
 4. For each block, digitise polygons:
-   - Set 'class' to one of: snow, bare, veg, water, shadow
-   - Add any notes in the 'notes' field
-   - Aim for ≥25 snow + ≥25 non-snow polygons in train blocks
-   - Aim for ≥15 snow + ≥15 non-snow polygons in test blocks
+   - Set 'class' to one of: snow, bare, veg, water, shadow, uncertain
+   - In false colour (B12, B08, B04): Snow is BRIGHT CYAN / TURQUOISE; water and deep cast shadow are dark navy/black; rock/soil is reddish-orange/brown.
+   - Use 'shadow' ONLY for terrain you are confident is snow-free (e.g. bare rock or soil in shadow).
+   - Use 'uncertain' for ANY ambiguous shadowed area where snow cannot be reliably distinguished. These are automatically excluded from scoring.
+   - Only label shadowed snow as 'snow' when clearly continuous with sunlit snow.
+   - Check your first five polygons against true colour (true_colour_rgb.tif) before continuing.
+   - Draw many modest, well-distributed polygons rather than a few giant ones to avoid dominating pixel weights.
+   - Required split counts for valid evaluation:
+     * Train blocks (green): ≥25 snow and ≥25 non-snow polygons
+     * Test blocks (red): strictly ≥15 snow and ≥15 non-snow polygons (decisive evaluation condition)
+   - Note on independence: Labels are independent of the NDSI threshold, but derived from the same S2 optical imagery.
+   - With 15 test blocks, cluster bootstrap confidence intervals will reflect spatial autocorrelation and cluster variance.
 
 5. Save edits and export to: {labels_path}
 
