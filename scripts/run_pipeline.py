@@ -130,7 +130,7 @@ def phase2_fetch(cfg: dict, candidates: pd.DataFrame, aoi_key: str,
         # Search for the specific date
         items = search_items(
             client, collection, bbox,
-            datetime_range=f"{date_str}/{date_str}",
+            datetime_range=f"{date_str}T00:00:00Z/{date_str}T23:59:59Z",
             max_items=10,
         )
 
@@ -138,7 +138,7 @@ def phase2_fetch(cfg: dict, candidates: pd.DataFrame, aoi_key: str,
         matching = [
             it for it in items
             if tile in (it.properties.get("s2:mgrs_tile", "") or
-                        it.properties.get("grid:code", ""))
+                        it.properties.get("grid:code", "")) or (tile in it.id)
         ]
 
         if not matching:

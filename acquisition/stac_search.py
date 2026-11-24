@@ -85,4 +85,41 @@ def get_item_metadata(item) -> dict[str, Any]:
             if "offset" in band:
                 rb_offset = band["offset"]
                 scale = band.get("scale", 0.0001)
-                # C
+                # Convert physical offset to DN offset
+                if abs(rb_offset) < 10:  # Physical units (e.g., -0.1)
+                    offset = int(round(rb_offset / scale))
+                else:
+                    offset = int(rb_offset)
+                break
+        if offset != 0:
+            break
+
+    # Extract MGRS tile — grid:code format is "MGRS-43SFR"
+    mgrs_raw = props.get("grid:code", props.get("s2:mgrs_tile", ""))
+    if isinstance(mgrs_raw, str) and mgrs_raw.startswith("MGRS-"):
+        mgrs_tile = mgrs_raw[5:]  # Strip "MGRS-" prefix
+    else:
+        mgrs_tile = mgrs_raw
+
+    # Relative orbit — try multiple properties
+    rel_orbit = props.get("sat:relative_orbit",
+                          props.get("s2:sequence", ""))
+    # If not found, try to extract from s2:datatake_id or item ID
+    if not rel_orbit:
+        datatake = props.get("s2:datatake_id", "")
+        if datatake:
+            # Format: GS2B_20240319T053111_... orbit info not directly here
+            pass
+        # Use platform as grouping fallback
+        rel_orbit = props.get("platform", "unknown")
+
+    return {
+        "id": item.id,
+        "datetime": props.get("datetime", ""),
+        "cloud_cover": props.get("eo:cloud_cover", None),
+        "processing_baseline": baseline,
+        "reflectance_offset": offset,
+        "mgrs_tile": mgrs_tile,
+        "relative_orbit": rel_orbit,
+        "asset_keys": list(item.assets.keys()),
+    }

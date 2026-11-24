@@ -100,4 +100,8 @@ def rank_candidates(
         })
 
     rank_df = pd.DataFrame(rankings)
-    ra
+    rank_df = rank_df.sort_values(
+        ["viable", "n_low_cloud_dates", "min_cloud"],
+        ascending=[False, False, True],
+    ).reset_index(drop=True)
+    return rank_df

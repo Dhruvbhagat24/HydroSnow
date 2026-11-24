@@ -89,14 +89,17 @@ def export_for_annotation(
     outputs["blocks"] = blocks_path
 
     # 4. Empty labels GeoPackage
+    import pandas as pd
     labels_path = out_dir / "labels.gpkg"
     empty_labels = gpd.GeoDataFrame(
-        columns=["class", "notes", "geometry"],
+        {
+            "class": pd.Series(dtype="str"),
+            "notes": pd.Series(dtype="str"),
+            "geometry": gpd.GeoSeries(dtype="geometry"),
+        },
         geometry="geometry",
         crs=crs,
     )
-    empty_labels["class"] = empty_labels["class"].astype(str)
-    empty_labels["notes"] = empty_labels["notes"].astype(str)
     empty_labels.to_file(labels_path, driver="GPKG")
     outputs["labels"] = labels_path
 

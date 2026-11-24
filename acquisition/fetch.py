@@ -19,6 +19,9 @@ from shapely.geometry import box
 
 # Required for public COGs on AWS
 os.environ["AWS_NO_SIGN_REQUEST"] = "YES"
+os.environ["GDAL_HTTP_TIMEOUT"] = "30"
+os.environ["GDAL_HTTP_MAX_RETRY"] = "5"
+os.environ["GDAL_HTTP_RETRY_DELAY"] = "3"
 
 
 # Map from logical band names to expected STAC asset keys
@@ -97,7 +100,17 @@ def save_clipped_band(
     """Write a 2D array as a single-band GeoTIFF."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    profile.update(count=1, compress="deflate")
+    profile = profile.copy()
+    profile.update(count=1, compress="deflate", driver="GTiff")
+    # Clean up tiling if dimensions are smaller than block size
+    if "blockxsize" in profile and profile["blockxsize"] > data.shape[1]:
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+        profile["tiled"] = False
+    elif "blockysize" in profile and profile["blockysize"] > data.shape[0]:
+        profile.pop("blockxsize", None)
+        profile.pop("blockysize", None)
+        profile["tiled"] = False
     with rasterio.open(out_path, "w", **profile) as dst:
         dst.write(data, 1)
     return out_path
@@ -131,9 +144,23 @@ def fetch_and_cache_scene(
     }
 
     for band in bands:
+        out_path = scene_dir / f"{band}.tif"
+        if out_path.exists() and out_path.stat().st_size > 1000:
+            print(f"    Band {band} already cached at {out_path.name}")
+            with rasterio.open(out_path) as src:
+                shape = [src.height, src.width]
+                dtype = str(src.dtypes[0])
+            href = get_asset_href(item, band)
+            provenance["assets"][band] = {
+                "href": href,
+                "local_path": str(out_path),
+                "shape": shape,
+                "dtype": dtype,
+            }
+            continue
+
         href = get_asset_href(item, band)
         data, profile = fetch_clipped_band(href, bbox)
-        out_path = scene_dir / f"{band}.tif"
         save_clipped_band(data, profile, out_path)
         provenance["assets"][band] = {
             "href": href,
