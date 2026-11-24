@@ -65,6 +65,16 @@ def main():
         print("  -> RF EXPERIMENT IS CLASSIFIED AS [EXPLORATORY] IN ALL OUTPUTS.")
         print("  -> Pseudo-labels (NDSI-derived) will be used to demonstrate pipeline execution.")
         print("  -> Note: This demonstrates imitation, NOT independent superiority.\n")
+    else:
+        print("\n*** LABEL VALIDATION PASSED ***")
+        tr_c_info = val_res.get("counts", {}).get("train", {})
+        va_c_info = val_res.get("counts", {}).get("val", {})
+        te_c_info = val_res.get("counts", {}).get("test", {})
+        print(f"  - Train: {tr_c_info.get('snow', 0)} snow, {tr_c_info.get('nonsnow', 0)} non-snow")
+        print(f"  - Val:   {va_c_info.get('snow', 0)} snow, {va_c_info.get('nonsnow', 0)} non-snow")
+        print(f"  - Test:  {te_c_info.get('snow', 0)} snow, {te_c_info.get('nonsnow', 0)} non-snow")
+        print("  -> EVALUATION WILL USE HAND-ANNOTATED REFERENCE LABELS.")
+        print("  -> Independent model comparison against ground truth test blocks.\n")
 
     # 2. Load blocks GeoPackage
     blocks_gdf = gpd.read_file(blocks_path)
@@ -149,15 +159,27 @@ def main():
         and (labels_gdf["class"] != "uncertain").sum() > 0
     )
 
-    if has_labels and not is_exploratory:
+    if has_labels and (not is_exploratory) and (len(val_res["warnings"]) == 0):
+        # ==================================================================
+        # BRANCH A: REFERENCE-LABEL GROUND TRUTH EVALUATION
+        # ==================================================================
+        print("\n" + "=" * 70)
+        print("EVALUATION MODE: REFERENCE-LABEL GROUND TRUTH")
+        print("=" * 70)
         from rasterio.features import rasterize
         scored = labels_gdf[labels_gdf["class"] != "uncertain"]
-        shapes = [(geom, 1 if row["class"] == "snow" else 0) for _, row in scored.iterrows()]
+        shapes = [(row.geometry, 1 if row["class"] == "snow" else 0) for _, row in scored.iterrows()]
         target_label = rasterize(shapes, out_shape=(h, w), transform=ref_transform, fill=255, dtype=np.uint8)
         label_mode = "GROUND_TRUTH"
         rf_suffix = " [Ground Truth]"
-        print(f"\nIngested {len(scored)} hand-annotated polygons (excluding {val_res.get('excluded_uncertain_count', 0)} 'uncertain').")
+        print(f"Ingested {len(scored)} hand-annotated reference polygons (excluding {val_res.get('excluded_uncertain_count', 0)} 'uncertain').")
     else:
+        # ==================================================================
+        # BRANCH B: PSEUDO-LABEL FALLBACK EVALUATION [EXPLORATORY]
+        # ==================================================================
+        print("\n" + "=" * 70)
+        print("EVALUATION MODE: PSEUDO-LABEL FALLBACK [EXPLORATORY]")
+        print("=" * 70)
         # High-confidence pseudo-labels:
         # Snow: NDSI > 0.45, NIR > 0.15, Green > 0.15, SWIR < 0.15
         # Non-snow: NDSI < 0.20, Green < 0.30

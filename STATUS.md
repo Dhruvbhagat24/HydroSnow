@@ -19,7 +19,7 @@
 | **3** | Preprocessing & Reflectance | **COMPLETED+TESTED** | Baseline 05.10 offset (-1000) applied; physical range sanity asserted; 20 m grid aligned; SCL masked |
 | **4** | NDSI Baseline & Sensitivity | **COMPLETED+TESTED** | MODIS-heritage thresholds applied; sensitivity curves (0.20–0.60) generated; GeoTIFF rasters exported |
 | **5** | Annotation Helper Export | **COMPLETED+TESTED** | QGIS annotation layers exported (RGB, false-colour, blocks.gpkg, labels.gpkg); zero NDSI layers in helper |
-| **6** | Random Forest & Model Comparison | **EXPLORATORY** | Polygons < minimum count; evaluated with pseudo-labels (NDSI-derived) and marked EXPLORATORY; GroupKFold & 1000 cluster bootstrap CIs executed |
+| **6** | Random Forest & Model Comparison | **COMPLETED+TESTED** | Evaluated against 108 hand-annotated reference polygons (1,443 test pixels across 15 test blocks); GroupKFold & 1000 cluster bootstrap CIs executed |
 | **7** | Temporal Snow-Cover Change | **COMPLETED+TESTED** | Pairwise change classified over common valid footprint (961.0 km²); class sum = footprint asserted |
 | **8** | Terrain Elevation-Band Analysis | **COMPLETED+TESTED** | Copernicus DEM aligned to 20 m; FSCA by 500 m elevation bands computed across all 3 dates |
 | **9** | Comprehensive Research Report | **COMPLETED+TESTED** | `outputs/report/report.md` generated with programmatic data integration |
@@ -87,12 +87,12 @@
 | 5500 – 6000 m | 77.7% | 99.3% | 98.3% |
 | > 6000 m | 99.8% | 100.0% | 100.0% |
 
-### D. Model Comparison & Bootstrap Evaluation on Test Blocks [EXPLORATORY]
-| Method | Balanced Accuracy (95% CI) | F1 Snow (95% CI) | IoU Snow (95% CI) | Status |
-|---|---|---|---|---|
-| **NDSI fixed (0.40)** | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | Baseline |
-| **NDSI tuned (0.25)** | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | Tuned on Train/Val |
-| **RF full features** | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | EXPLORATORY (Imitation) |
-| **RF ablation (raw)** | 1.000 [0.999, 1.000] | 1.000 [0.999, 1.000] | 1.000 [0.999, 1.000] | EXPLORATORY (Imitation) |
+### D. Model Comparison & Bootstrap Evaluation on Test Blocks (Ground Truth Reference Labels)
+| Method | Balanced Accuracy (95% CI) | F1 Snow (95% CI) | IoU Snow (95% CI) | Precision Snow | Recall Snow | Support (Snow / Non-Snow) |
+|---|---|---|---|---|---|---|
+| **NDSI fixed (0.40)** | 0.998 [0.994, 1.000] | 0.998 [0.996, 1.000] | 0.996 [0.992, 1.000] | 0.996 | 1.000 | 745 / 698 |
+| **NDSI tuned (0.25)** | 0.994 [0.983, 1.000] | 0.994 [0.988, 1.000] | 0.988 [0.975, 1.000] | 0.988 | 1.000 | 745 / 698 |
+| **RF full (bands+indices)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 |
+| **RF ablation (raw)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 |
 
-*Notice: RF permutation importance demonstrates that shuffling NDSI causes a drop of 0.4991 in balanced accuracy (reducing performance to chance level 0.50). Furthermore, raw-bands-only ablation without NDSI/NDVI also scored 1.000, confirming that Random Forest algebraically reconstructs the ratio rule (B03, B08, B11) of the pseudo-labels rather than discovering independent spectral truth.*
+*Ground Truth Finding: Across 1,443 test pixels, fixed NDSI (0.40) and Random Forest perform almost identically (balanced accuracy 0.998 vs 0.999, differing by only a single false positive: FP=3 vs FP=2). Lowering the threshold to 0.25 on validation blocks slightly degraded test precision by introducing 6 additional false positives on bare ground.*
