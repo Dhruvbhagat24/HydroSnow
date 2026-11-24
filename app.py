@@ -22,8 +22,9 @@ st.set_page_config(
 
 st.title("❄️ HydroSnow AI: Satellite Snow-Cover Mapping Prototype")
 st.caption(
-    "Independent student prototype inspired by HydroRS themes. "
-    "Upper Beas Basin (Himachal Pradesh, India) — Sentinel-2 L2A & Copernicus DEM GLO-30."
+    "Independent student prototype inspired by open remote sensing themes. "
+    "Upper Beas Basin (Himachal Pradesh, India) — Sentinel-2 L2A & Copernicus DEM GLO-30. "
+    "No ISRO endorsement or involvement."
 )
 
 # Sidebar
@@ -57,7 +58,7 @@ if page == "Study Area & Elevation":
             - **Bounding Box**: `[77.0° E, 32.1° N]` to `[77.6° E, 32.6° N]`
             - **Common Valid Footprint**: **961.0 km²** (2,402,381 pixels @ 20 m)
             - **Elevation Range**: 1,655 m to 6,170 m a.s.l.
-            - **Cross-Validation Blocks**: 72 spatial blocks (4,000 m side length)
+            - **Cross-Validation Blocks**: 72 spatial blocks (4,000 m grid)
               - Train: 47 blocks (green)
               - Validation: 10 blocks (gold)
               - Test: 15 blocks (red)
@@ -142,23 +143,85 @@ elif page == "Elevation-Band Hypsometry":
 # 5. Model Comparison
 elif page == "Model Comparison & ML Rigor":
     st.subheader("🤖 Method Comparison & Algorithmic Evaluation")
-    st.warning(
-        "Scientific Validity Notice: RF models were trained and evaluated on pseudo-labels (NDSI-derived) "
-        "under spatial-block GroupKFold and are classified as [EXPLORATORY]. This demonstrates algorithmic imitation, "
-        "not independent superiority."
-    )
-    comp_df = pd.read_csv(tbl_dir / "comparison_metrics.csv")
-    st.markdown("### Test Set Performance (Cluster Bootstrap CIs, 1,000 resamples by block)")
-    st.dataframe(comp_df)
 
-    col1, col2 = st.columns(2)
-    with col1:
+    gt_metrics_path = tbl_dir / "comparison_metrics_ground_truth.csv"
+    if gt_metrics_path.exists():
+        st.success(
+            "Primary ML Result: Evaluated against 108 manually digitized reference polygons (54 snow, 54 non-snow) "
+            "across 1,443 spatially held-out test pixels with 1,000 cluster bootstrap resamples. "
+            "NDSI layers were strictly hidden during annotation."
+        )
+
+        st.markdown("### Reference-Based Test Set Performance (1,443 Held-Out Pixels across 5 Blocks)")
+        comp_df = pd.read_csv(gt_metrics_path)
+        st.dataframe(comp_df, use_container_width=True)
+
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Total Reference Polygons", "108 (54 Snow / 54 Non-Snow)")
+        m2.metric("Train Set", "55 Polygons (2,137 px; 6 blocks)")
+        m3.metric("Validation Set", "20 Polygons (812 px; 2 blocks)")
+        m4.metric("Test Set", "33 Polygons (1,443 px; 5 blocks)")
+
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**Confusion Matrices (Held-Out Test Set)**")
+            st.image(str(fig_dir / "confusion_matrices_ground_truth.png"), use_container_width=True)
+        with col2:
+            st.markdown("**Permutation Feature Importance (RF Full)**")
+            st.image(str(fig_dir / "feature_importance_ground_truth.png"), use_container_width=True)
+
+        st.markdown("### Basin-Wide Random Forest Snow Map (2024-01-19)")
+        st.image(str(fig_dir / "rf_snow_map_ground_truth_2024-01-19.png"), use_container_width=True)
+
+        st.markdown(
+            """
+            ### Key Scientific Findings:
+            1. **Comparable Performance (No Statistically Significant Difference)**:
+               - Fixed NDSI (0.40): Balanced Accuracy = **0.998** [95% CI: 0.994, 1.000], FP = 3, FN = 0.
+               - RF Full (Bands+Indices): Balanced Accuracy = **0.999** [95% CI: 0.996, 1.000], FP = 2, FN = 0.
+               - Across 1,443 test pixels, the two models differ by only **1 false positive pixel**. Overlapping bootstrap CIs show no statistically significant superiority of Random Forest over NDSI.
+            2. **Threshold Tuning Degradation**:
+               - Tuning NDSI on validation blocks selected $\\tau = 0.25$, which increased test set false positives from 3 to 9 (Precision dropped from 0.996 to 0.988) without improving recall (already 1.000).
+            3. **Raw Bands Ablation**:
+               - Random Forest trained solely on raw bands (B02-B12) without pre-calculated indices achieved identical performance (FP = 2, FN = 0), demonstrating that multi-spectral decision trees readily reconstruct spectral boundaries directly.
+            """
+        )
+
+        with st.expander("🔬 View Preliminary Algorithmic Imitation Experiment (Pseudo-Labels)"):
+            st.warning(
+                "This preliminary experiment evaluated models against 6,000 pseudo-labeled test pixels generated "
+                "by the NDSI rule itself. Permutation of NDSI dropped balanced accuracy by 0.4991 (to chance level 0.50). "
+                "This demonstrated algorithmic rule imitation, not independent truth."
+            )
+            pseudo_df = pd.read_csv(tbl_dir / "comparison_metrics.csv")
+            st.dataframe(pseudo_df, use_container_width=True)
+            pcol1, pcol2 = st.columns(2)
+            with pcol1:
+                st.image(str(fig_dir / "confusion_matrices.png"), use_container_width=True)
+            with pcol2:
+                st.image(str(fig_dir / "feature_importance.png"), use_container_width=True)
+    else:
+        st.warning(
+            "Scientific Validity Notice: RF models were trained and evaluated on pseudo-labels (NDSI-derived) "
+            "under spatial-block GroupKFold and are classified as [EXPLORATORY]."
+        )
+        comp_df = pd.read_csv(tbl_dir / "comparison_metrics.csv")
+        st.dataframe(comp_df)
         st.image(str(fig_dir / "confusion_matrices.png"), use_container_width=True)
-    with col2:
-        st.image(str(fig_dir / "feature_importance.png"), use_container_width=True)
 
     st.markdown("### Spatial Detail Comparison (Transition Zone)")
     st.image(str(fig_dir / "reference_vs_predictions.png"), use_container_width=True)
+
+    with st.expander("⚠️ Scientific Limitations & Caveats"):
+        st.markdown(
+            """
+            - **Same-Image Photointerpretation**: Reference labels were digitized from Sentinel-2 false/true colour composites rather than in-situ snow depth sensors or high-resolution airborne lidar.
+            - **Reference Sample Size**: 108 polygons (4,392 total pixels across 13 blocks). Test partition (5 blocks, 1,443 pixels) lacks open water bodies and dense forest classes.
+            - **Spatial Autocorrelation**: Contiguous polygon pixels exhibit spatial autocorrelation, contributing to high metric values (>0.99).
+            - **Class Imbalance in Training**: Training partition contains 1,814 snow pixels vs 323 non-snow pixels (~5.6:1 ratio).
+            - **Geographic Scope**: Validated specifically for the Upper Beas Basin during winter/spring 2024.
+            """
+        )
 
 # 6. Provenance
 elif page == "Data Quality & Provenance":

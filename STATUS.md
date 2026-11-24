@@ -1,11 +1,11 @@
 # STATUS.md — HydroSnow AI Research Prototype
 
-**Last updated**: 2026-11-24T12:40:00+05:30  
+**Last updated**: 2026-11-24T15:20:00+05:30  
 **Environment**: Windows 11, Python 3.11.9 (`.venv`), VS Code, Git 2.48.1  
 **Study Area**: Upper Beas Basin, Himachal Pradesh (MGRS Tile `43SFR`, EPSG:32643 UTM 43N)  
 **Primary Sensor**: Sentinel-2B MSI Level-2A (Earth Search STAC / AWS S3 COGs)  
 **DEM**: Copernicus DEM GLO-30 (30 m reprojected to 20 m metric grid)  
-**Framing**: Independent student prototype inspired by HydroRS themes. No ISRO endorsement or involvement.
+**Framing**: Independent student prototype inspired by open remote sensing themes. No ISRO endorsement or involvement.
 
 ---
 
@@ -18,12 +18,12 @@
 | **2** | Windowed Fetch & Caching | **COMPLETED+TESTED** | Windowed COG reads on AWS S3 (`AWS_NO_SIGN_REQUEST=YES`); 7 bands cached with JSON provenance |
 | **3** | Preprocessing & Reflectance | **COMPLETED+TESTED** | Baseline 05.10 offset (-1000) applied; physical range sanity asserted; 20 m grid aligned; SCL masked |
 | **4** | NDSI Baseline & Sensitivity | **COMPLETED+TESTED** | MODIS-heritage thresholds applied; sensitivity curves (0.20–0.60) generated; GeoTIFF rasters exported |
-| **5** | Annotation Helper Export | **COMPLETED+TESTED** | QGIS annotation layers exported (RGB, false-colour, blocks.gpkg, labels.gpkg); zero NDSI layers in helper |
-| **6** | Random Forest & Model Comparison | **COMPLETED+TESTED** | Evaluated against 108 hand-annotated reference polygons (1,443 test pixels across 15 test blocks); GroupKFold & 1000 cluster bootstrap CIs executed |
+| **5** | Annotation Helper Export | **COMPLETED+TESTED** | QGIS annotation layers exported (RGB, false-colour, blocks.gpkg, labels.gpkg with explicit Polygon geometry); zero NDSI layers in helper |
+| **6** | Random Forest & Model Comparison | **COMPLETED+TESTED** | Evaluated against 108 hand-annotated reference polygons (1,443 test pixels across 5 test blocks); GroupKFold & 1000 cluster bootstrap CIs executed |
 | **7** | Temporal Snow-Cover Change | **COMPLETED+TESTED** | Pairwise change classified over common valid footprint (961.0 km²); class sum = footprint asserted |
 | **8** | Terrain Elevation-Band Analysis | **COMPLETED+TESTED** | Copernicus DEM aligned to 20 m; FSCA by 500 m elevation bands computed across all 3 dates |
 | **9** | Comprehensive Research Report | **COMPLETED+TESTED** | `outputs/report/report.md` generated with programmatic data integration |
-| **10** | Optional Streamlit Dashboard | **COMPLETED+TESTED** | `app.py` created for interactive geospatial exploration |
+| **10** | Streamlit Dashboard | **COMPLETED+TESTED** | `app.py` finalized with reference-based evaluation as primary ML result |
 
 ---
 
@@ -87,12 +87,18 @@
 | 5500 – 6000 m | 77.7% | 99.3% | 98.3% |
 | > 6000 m | 99.8% | 100.0% | 100.0% |
 
-### D. Model Comparison & Bootstrap Evaluation on Test Blocks (Ground Truth Reference Labels)
-| Method | Balanced Accuracy (95% CI) | F1 Snow (95% CI) | IoU Snow (95% CI) | Precision Snow | Recall Snow | Support (Snow / Non-Snow) |
-|---|---|---|---|---|---|---|
-| **NDSI fixed (0.40)** | 0.998 [0.994, 1.000] | 0.998 [0.996, 1.000] | 0.996 [0.992, 1.000] | 0.996 | 1.000 | 745 / 698 |
-| **NDSI tuned (0.25)** | 0.994 [0.983, 1.000] | 0.994 [0.988, 1.000] | 0.988 [0.975, 1.000] | 0.988 | 1.000 | 745 / 698 |
-| **RF full (bands+indices)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 |
-| **RF ablation (raw)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 |
+### D. Model Comparison & Bootstrap Evaluation on Test Blocks (Manual Reference Labels)
+- **Reference Polygons**: 108 valid polygons (54 snow, 54 non-snow; 109 digitized, FID 79 excluded due to self-intersection).
+- **Split Distribution**:
+  - Train: 55 polygons (2,137 px; 1,814 snow, 323 non-snow) across 6 blocks `[13, 18, 21, 26, 31, 32]`.
+  - Validation: 20 polygons (812 px; 474 snow, 338 non-snow) across 2 blocks `[30, 45]`.
+  - Test: 33 polygons (1,443 px; 745 snow, 698 non-snow) across 5 blocks `[43, 52, 55, 62, 69]`.
 
-*Ground Truth Finding: Across 1,443 test pixels, fixed NDSI (0.40) and Random Forest perform almost identically (balanced accuracy 0.998 vs 0.999, differing by only a single false positive: FP=3 vs FP=2). Lowering the threshold to 0.25 on validation blocks slightly degraded test precision by introducing 6 additional false positives on bare ground.*
+| Method | Balanced Accuracy (95% CI) | F1 Snow (95% CI) | IoU Snow (95% CI) | Precision Snow | Recall Snow | Support (Snow / Non-Snow) | Confusion Matrix (TN, FP, FN, TP) |
+|---|---|---|---|---|---|---|---|
+| **Fixed NDSI (0.40)** | 0.998 [0.994, 1.000] | 0.998 [0.996, 1.000] | 0.996 [0.992, 1.000] | 0.996 | 1.000 | 745 / 698 | [695, 3, 0, 745] |
+| **Tuned NDSI (0.25)** | 0.994 [0.983, 1.000] | 0.994 [0.988, 1.000] | 0.988 [0.975, 1.000] | 0.988 | 1.000 | 745 / 698 | [689, 9, 0, 745] |
+| **RF full (bands+indices)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 | [696, 2, 0, 745] |
+| **RF ablation (raw bands)** | 0.999 [0.996, 1.000] | 0.999 [0.997, 1.000] | 0.997 [0.994, 1.000] | 0.997 | 1.000 | 745 / 698 | [696, 2, 0, 745] |
+
+*Key ML Finding: Across 1,443 spatially held-out test pixels, fixed NDSI (0.40) and Random Forest perform comparably (balanced accuracy 0.998 vs 0.999, differing by only a single false positive pixel: FP=3 vs FP=2). 95% bootstrap confidence intervals overlap completely. Lowering the threshold to 0.25 on validation blocks degraded test precision by introducing 6 additional false positives on bare ground without increasing recall.*
